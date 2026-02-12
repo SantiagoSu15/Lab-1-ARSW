@@ -10,6 +10,7 @@ import edu.eci.arsw.spamkeywordsdatasource.HostBlacklistsDataSourceFacade;
 import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -19,8 +20,9 @@ import java.util.logging.Logger;
  */
 public class HostBlackListsValidator {
 
-    private static final int BLACK_LIST_ALARM_COUNT=5;
-    
+    public static final int BLACK_LIST_ALARM_COUNT=5;
+    private AtomicInteger contadorG = new AtomicInteger(0);
+
 
     public void dividirValores(int inter, int numHilos, List<serverSearch> listaHilos) {
         int intervalo = inter / numHilos;
@@ -49,9 +51,7 @@ public class HostBlackListsValidator {
     public List<Integer> checkHost(String ipaddress, int maxHilosCorriendo){
         
         LinkedList<Integer> blackListOcurrences=new LinkedList<>();
-        
-        int ocurrencesCount=0;
-        
+                
         HostBlacklistsDataSourceFacade skds=HostBlacklistsDataSourceFacade.getInstance();
         
         int checkedListsCount=0;
@@ -62,7 +62,8 @@ public class HostBlackListsValidator {
 
 
         for(int hilo = 0; hilo< maxHilosCorriendo;hilo++){
-            serverSearch h = new serverSearch(skds,ipaddress);
+            Object banderita = new Object();
+            serverSearch h = new serverSearch(skds,ipaddress,contadorG,banderita);
             totalHilos.add(h);
         }
 
@@ -73,7 +74,6 @@ public class HostBlackListsValidator {
             t.start();
         }
 
-        
         for (serverSearch t : totalHilos) {
             try {
                 t.join();
@@ -83,16 +83,15 @@ public class HostBlackListsValidator {
             }
         }
 
-        for(serverSearch t : totalHilos){
-            int mientras = t.ocurrenciasEncontradas();
-            ocurrencesCount += mientras; 
+
+        for(serverSearch t : totalHilos){ 
             blackListOcurrences.addAll(t.listasEncontradas());
         }
 
 
 
         
-        if (ocurrencesCount>=BLACK_LIST_ALARM_COUNT){
+        if (this.contadorG.get()>=BLACK_LIST_ALARM_COUNT){
             skds.reportAsNotTrustworthy(ipaddress);
         }
         else{
